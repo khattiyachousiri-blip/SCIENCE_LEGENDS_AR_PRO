@@ -1,0 +1,1465 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ใครสร้างสิ่งนี้? - SCIENCE LEGENDS AR PRO</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Sarabun:wght@400;700&display=swap');
+
+        :root {
+            --neon-blue: #00f3ff;
+            --neon-pink: #ff00ea;
+            --neon-green: #00ff66;
+            --neon-red: #ff3333;
+            --dark-bg: #02070e;
+            --glass-bg: rgba(2, 10, 22, 0.90);
+            --glass-border: rgba(0, 243, 255, 0.5);
+        }
+
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            overflow: hidden; background-color: #000;
+            font-family: 'Sarabun', sans-serif;
+            user-select: none; -webkit-user-select: none;
+            touch-action: none;
+        }
+
+        .font-sci { font-family: 'Orbitron', sans-serif; }
+
+        #webcam-video {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            object-fit: cover; z-index: 1; transform: scaleX(-1);
+        }
+        
+        .bg-custom-wallpaper {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background-image: url('game_background.png');
+            background-repeat: no-repeat;
+            background-position: center top;
+            background-size: 100% auto;
+            z-index: 1; filter: brightness(0.7) contrast(1.1);
+        }
+
+        .hologram-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background-image: 
+                linear-gradient(rgba(0, 243, 255, 0.04) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 243, 255, 0.04) 1px, transparent 1px);
+            background-size: 35px 35px;
+            z-index: 2; pointer-events: none;
+            box-shadow: inset 0 0 140px rgba(0,0,0,0.95);
+        }
+
+        .scanline {
+            position: absolute; width: 100%; height: 4px;
+            background: linear-gradient(90deg, transparent, rgba(0, 243, 255, 0.6), transparent);
+            opacity: 0.6; z-index: 3; pointer-events: none;
+            animation: scan 3.5s linear infinite;
+        }
+
+        #output_canvas {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 5; pointer-events: none; transform: scaleX(-1);
+        }
+
+        .ui-layer {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 10; display: flex; flex-direction: column;
+        }
+
+        .glass-panel {
+            background: var(--glass-bg);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid var(--glass-border);
+            box-shadow: 0 0 30px rgba(0, 243, 255, 0.3), inset 0 0 15px rgba(0, 243, 255, 0.1);
+            border-radius: 18px;
+        }
+
+        /* หน้าเล่นเกมโปร่งแสง เพื่อให้เห็น game_background ชัดเจน */
+        #screen-game .glass-panel {
+            background: rgba(2, 10, 22, 0.20);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            box-shadow: 0 0 24px rgba(0, 243, 255, 0.18), inset 0 0 12px rgba(0, 243, 255, 0.06);
+        }
+        #screen-game header.glass-panel {
+            background: rgba(2, 10, 22, 0.28);
+        }
+        #screen-game .target-slot {
+            background: rgba(2, 10, 22, 0.16);
+        }
+        #screen-game #legend-portrait-container {
+            background: rgba(0, 0, 0, 0.30);
+        }
+
+
+        .text-glow-blue { text-shadow: 0 0 12px var(--neon-blue), 0 0 24px var(--neon-blue); }
+        .text-glow-pink { text-shadow: 0 0 12px var(--neon-pink), 0 0 24px var(--neon-pink); }
+        .text-glow-green { text-shadow: 0 0 12px var(--neon-green), 0 0 24px var(--neon-green); }
+
+        .btn-sci {
+            position: relative; overflow: hidden;
+            background: rgba(0, 243, 255, 0.15);
+            border: 2px solid var(--neon-blue);
+            color: var(--neon-blue);
+            text-transform: uppercase; font-weight: bold; letter-spacing: 2px;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 0 15px rgba(0, 243, 255, 0.35), inset 0 0 10px rgba(0, 243, 255, 0.1);
+        }
+        .btn-sci:hover {
+            background: var(--neon-blue); color: #000;
+            box-shadow: 0 0 40px var(--neon-blue), inset 0 0 20px rgba(255,255,255,0.9);
+            transform: scale(1.04);
+        }
+
+        .holo-card {
+            background: rgba(255,255,255,0.90);
+            border: 3px solid #eab308;
+            border-radius: 16px;
+            box-shadow: 0 8px 25px rgba(234, 179, 8, 0.4);
+            transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            touch-action: none;
+            cursor: grab;
+        }
+        .holo-card:hover, .holo-card.hovered {
+            border-color: #ca8a04;
+            box-shadow: 0 12px 35px rgba(202, 138, 4, 0.6);
+            transform: scale(1.05) translateY(-4px);
+        }
+        .holo-card.grabbed {
+            border-color: #16a34a !important;
+            box-shadow: 0 0 50px rgba(22, 163, 74, 0.8) !important;
+            transform: scale(1.12) rotate(2deg);
+            cursor: grabbing; z-index: 100 !important;
+        }
+
+        .target-slot {
+            border: 3px dashed rgba(0, 243, 255, 0.8);
+            background: rgba(0, 243, 255, 0.08);
+            transition: all 0.3s ease;
+        }
+        .target-slot.active {
+            border-style: solid; border-color: var(--neon-green);
+            box-shadow: 0 0 45px rgba(0, 255, 102, 0.8);
+            background: rgba(0, 255, 102, 0.18);
+        }
+
+        @keyframes scan { 0% { top: -10%; } 100% { top: 110%; } }
+        @keyframes pulse { 0% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.04); opacity: 0.85; } 100% { transform: scale(1); opacity: 1; } }
+        @keyframes float { 0% { transform: translateY(0px); } 50% { transform: translateY(-7px); } 100% { transform: translateY(0px); } }
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-10px); } 75% { transform: translateX(10px); } }
+        
+        .anim-float { animation: float 3.2s ease-in-out infinite; }
+        .anim-pulse { animation: pulse 1.2s infinite; }
+        .anim-shake { animation: shake 0.3s; }
+
+        .ar-cursor {
+            position: absolute; width: 40px; height: 40px;
+            border: 2px solid var(--neon-blue); border-radius: 50%;
+            pointer-events: none; z-index: 200;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 0 15px var(--neon-blue);
+            display: none;
+            transition: width 0.12s, height 0.12s, background-color 0.12s;
+        }
+        .ar-cursor::after {
+            content: ''; position: absolute; top: 50%; left: 50%;
+            width: 8px; height: 8px; background: #fff; border-radius: 50%;
+            transform: translate(-50%, -50%);
+        }
+        .ar-cursor.pinching {
+            width: 26px; height: 26px;
+            background: rgba(0, 255, 102, 0.5);
+            border-color: var(--neon-green);
+            box-shadow: 0 0 30px var(--neon-green);
+        }
+
+        input.sci-input {
+            background: rgba(0,0,0,0.7); border: 1px solid var(--neon-blue);
+            color: white; padding: 12px 18px; border-radius: 8px;
+            outline: none; font-family: 'Sarabun'; transition: all 0.3s;
+        }
+        input.sci-input:focus { box-shadow: 0 0 20px rgba(0, 243, 255, 0.7); border-color: var(--neon-pink); }
+
+        .hidden-screen { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <div class="bg-custom-wallpaper"></div>
+    <video id="webcam-video" autoplay playsinline style="display:none;"></video>
+    <div class="hologram-overlay"></div>
+    <div class="scanline"></div>
+    <canvas id="output_canvas"></canvas>
+    
+    <div id="cursor-hand-0" class="ar-cursor"></div>
+    <div id="cursor-hand-1" class="ar-cursor"></div>
+
+    <!-- Loading Screen -->
+    <div id="screen-loading" class="ui-layer flex items-center justify-center bg-black bg-opacity-95 transition-opacity duration-500">
+        <div class="text-center p-6">
+            <h1 class="font-sci text-3xl md:text-4xl text-glow-blue mb-4 tracking-wider">QUANTUM AR SYNC...</h1>
+            <p class="text-xs text-[--neon-pink] font-sci mb-6">INITIALIZING AI VISION MATRIX & CLOUD DATABASE</p>
+            <div class="w-72 h-4 bg-gray-900 rounded-full border border-[--neon-blue] overflow-hidden mx-auto shadow-lg shadow-cyan-500/30">
+                <div id="loading-bar" class="h-full bg-gradient-to-r from-[--neon-blue] to-[--neon-green] w-0 transition-all duration-300"></div>
+            </div>
+            <p id="loading-text" class="text-[--neon-blue] mt-3 font-sci text-xl">0%</p>
+        </div>
+    </div>
+
+    <div id="screen-welcome" class="ui-layer hidden-screen items-center justify-center p-4">
+        <div class="glass-panel p-8 md:p-12 max-w-xl w-full text-center relative overflow-hidden flex flex-col items-center">
+            <div class="absolute top-0 left-0 w-20 h-20 border-t-4 border-l-4 border-[--neon-blue] opacity-60 m-3 rounded-tl-xl"></div>
+            <div class="absolute bottom-0 right-0 w-20 h-20 border-b-4 border-r-4 border-[--neon-blue] opacity-60 m-3 rounded-br-xl"></div>
+            
+            <img src="https://img2.pic.in.th/--3b22e5ae1cc2ebcc6.png" alt="Logo" class="w-36 h-36 md:w-44 md:h-44 object-contain mb-6 drop-shadow-[0_0_20px_rgba(0,243,255,0.6)] anim-float" onerror="this.style.display='none'">
+            
+            <h1 class="font-sci text-2xl md:text-3xl text-white text-glow-blue mb-2 font-black">SCIENCE LEGENDS AR PRO</h1>
+            <h2 class="font-sci text-lg text-[--neon-pink] text-glow-pink mb-6 font-bold">ภารกิจ: “ใครสร้างสิ่งนี้?”</h2>
+            
+            <button id="btn-goto-home" class="btn-sci py-4 px-12 text-xl rounded-xl font-sci tracking-widest anim-pulse">เข้าสู่เกม 🚀</button>
+            <p class="text-[10px] text-gray-400 font-sci tracking-wider mt-6">© 2026 Designed by KruKhattiya Chousiri</p>
+        </div>
+    </div>
+
+    <div id="screen-home" class="ui-layer hidden-screen items-center justify-center p-4">
+        <div class="glass-panel p-8 md:p-10 max-w-xl w-full text-center relative overflow-hidden">
+            <div class="absolute top-0 left-0 w-20 h-20 border-t-4 border-l-4 border-[--neon-blue] opacity-60 m-3 rounded-tl-xl"></div>
+            <div class="absolute bottom-0 right-0 w-20 h-20 border-b-4 border-r-4 border-[--neon-blue] opacity-60 m-3 rounded-br-xl"></div>
+            
+            <h2 class="font-sci text-xs md:text-sm text-[--neon-blue] tracking-widest mb-2">COMTECH AI LAB | SCIENCE WEEK 2026</h2>
+            <h1 class="font-sci text-3xl md:text-4xl text-white text-glow-blue mb-2 font-black">SCIENCE LEGENDS AR PRO</h1>
+            <h3 class="font-sci text-2xl text-[--neon-pink] text-glow-pink mb-4 font-bold">ภารกิจ: “ใครสร้างสิ่งนี้?”</h3>
+            <p class="text-xs md:text-sm text-gray-200 mb-6 bg-blue-950 bg-opacity-60 py-3 px-4 rounded-xl border border-blue-500 leading-relaxed">
+                🎯 ค้นหาความสัมพันธ์ระหว่างบุคคลสำคัญด้านวิทยาศาสตร์และคอมพิวเตอร์ กับผลงาน สิ่งประดิษฐ์ หรือแนวคิดสำคัญ รองรับ AR Hand Tracking และระบบบันทึกคะแนนสถิติ!
+            </p>
+            
+            <form id="register-form" class="flex flex-col gap-4 max-w-sm mx-auto mb-4">
+                <input type="text" id="player-name" required placeholder="ชื่อ - นามสกุล นักปฏิบัติการ" class="sci-input w-full text-lg">
+                <div class="flex gap-3">
+                    <input type="text" id="player-class" required placeholder="ชั้น (เช่น ม.4)" class="sci-input w-1/2 text-lg">
+                    <input type="text" id="player-room" required placeholder="ห้อง (เช่น 1)" class="sci-input w-1/2 text-lg">
+                </div>
+                <button type="submit" class="btn-sci py-3.5 px-8 text-xl rounded-xl mt-2 font-sci">▶ INITIALIZE MISSION</button>
+            </form>
+            <div class="flex justify-between items-center mt-2 px-2">
+                <button id="btn-back-welcome" class="text-xs text-gray-300 underline font-sci tracking-wider hover:text-white">◀ กลับหน้าหลัก</button>
+                <button id="btn-show-dashboard" class="text-xs text-[--neon-blue] underline font-sci tracking-wider hover:text-[--neon-pink]">📊 ตารางคะแนนและสถิติ</button>
+            </div>
+            <p class="text-[10px] text-gray-400 font-sci tracking-wider mt-3">© 2026 Designed by KruKhattiya Chousiri</p>
+        </div>
+    </div>
+
+    <div id="screen-dashboard" class="ui-layer hidden-screen items-center justify-center bg-black bg-opacity-90 p-4">
+        <div class="glass-panel p-6 md:p-8 max-w-2xl w-full text-white relative max-h-[90vh] flex flex-col">
+            <h2 class="font-sci text-2xl text-glow-blue text-center mb-4 border-b border-[--neon-blue] pb-2">LEADERBOARD & ANALYTICS</h2>
+            
+            <div class="grid grid-cols-3 gap-3 mb-4 text-center">
+                <div class="bg-blue-950 bg-opacity-60 p-3 rounded-xl border border-cyan-500">
+                    <div class="text-[10px] text-gray-400 font-sci">TOTAL PLAYERS</div>
+                    <div id="stat-total" class="text-xl text-[--neon-blue] font-bold font-sci">0</div>
+                </div>
+                <div class="bg-blue-950 bg-opacity-60 p-3 rounded-xl border border-green-500">
+                    <div class="text-[10px] text-gray-400 font-sci">HIGHEST SCORE</div>
+                    <div id="stat-high" class="text-xl text-[--neon-green] font-bold font-sci">0</div>
+                </div>
+                <div class="bg-blue-950 bg-opacity-60 p-3 rounded-xl border border-pink-500">
+                    <div class="text-[10px] text-gray-400 font-sci">AVG ACCURACY</div>
+                    <div id="stat-avg" class="text-xl text-[--neon-pink] font-bold font-sci">0%</div>
+                </div>
+            </div>
+
+            <div class="flex-1 overflow-y-auto pr-1 mb-4 border border-blue-900 rounded-xl bg-black bg-opacity-60">
+                <table class="w-full text-left border-collapse text-xs md:text-sm">
+                    <thead>
+                        <tr class="bg-blue-950 text-[--neon-blue] font-sci border-b border-blue-800 sticky top-0">
+                            <th class="p-3">ลำดับ</th>
+                            <th class="p-3">ชื่อ - สกุล</th>
+                            <th class="p-3">ชั้น/ห้อง</th>
+                            <th class="p-3 text-right">คะแนน</th>
+                            <th class="p-3 text-right">ความแม่นยำ</th>
+                        </tr>
+                    </thead>
+                    <tbody id="leaderboard-tbody">
+                        <tr><td colspan="5" class="p-6 text-center text-gray-400">กำลังซิงค์ฐานข้อมูล...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="text-center">
+                <button id="btn-close-dashboard" class="btn-sci py-2.5 px-8 text-sm rounded-xl font-sci">◀ ย้อนกลับ</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="screen-howto" class="ui-layer hidden-screen items-center justify-center bg-black bg-opacity-90 p-4">
+        <div class="glass-panel p-6 md:p-8 max-w-3xl w-full text-white">
+            <h2 class="font-sci text-2xl md:text-3xl text-glow-blue text-center mb-6 border-b border-[--neon-blue] pb-3">AR PROTOCOLS & GAME RULES</h2>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                <div class="text-center p-5 bg-blue-950 bg-opacity-40 rounded-2xl border border-cyan-500 shadow-lg">
+                    <div class="text-4xl mb-3">👐</div>
+                    <h3 class="font-sci text-base text-[--neon-green] mb-2 font-bold">DUAL-HAND AR GESTURE</h3>
+                    <ul class="text-left text-xs md:text-sm space-y-2 inline-block text-gray-300">
+                        <li>• <b>2 Hands Support:</b> ตรวจจับมือซ้ายและขวาพร้อมกัน</li>
+                        <li>• <b>Pinch (กำมือ):</b> ระยะนิ้วโป้งกับชี้ < 0.05 เพื่อหยิบ</li>
+                        <li>• <b>Release (แบมือ):</b> ระยะ > 0.07 เพื่อวางการ์ด</li>
+                        <li>• <b>Wrong Drop:</b> ตอบผิดการ์ดจะเด้งกลับและเปลี่ยนข้อถัดไปทันที</li>
+                    </ul>
+                </div>
+                <div class="text-center p-5 bg-blue-950 bg-opacity-40 rounded-2xl border border-pink-500 shadow-lg">
+                    <div class="text-4xl mb-3">🔊</div>
+                    <h3 class="font-sci text-base text-[--neon-pink] mb-2 font-bold">AI VOICE & FEEDBACK</h3>
+                    <ul class="text-left text-xs md:text-sm space-y-2 inline-block text-gray-300">
+                        <li>• <b>"เริ่มข้อถัดไป":</b> ประกาศทุกครั้งที่เปลี่ยนข้อ</li>
+                        <li>• <b>"คุณตอบถูก เก่งมาก":</b> ชมเชยเมื่อจับคู่ถูกต้อง</li>
+                        <li>• <b>"คุณตอบผิด ทบทวนใหม่":</b> แจ้งเตือนเมื่อจับคู่ผิดพลาด</li>
+                        <li>• <b>Database:</b> บันทึกคะแนนและสถิติอัตโนมัติ</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="text-center">
+                <button id="btn-start-game" class="btn-sci py-4 px-12 text-2xl rounded-xl anim-pulse font-sci tracking-widest">LAUNCH MISSION 🚀</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="screen-game" class="ui-layer hidden-screen">
+        <header class="w-full p-4 flex justify-between items-center glass-panel rounded-none border-t-0 border-l-0 border-r-0">
+            <div class="flex flex-col">
+                <div class="flex items-center gap-2">
+                    <h2 class="font-sci text-[--neon-blue] text-xs md:text-sm">PROGRESS: <span id="mission-progress" class="text-white">01 / 12</span></h2>
+                    <span id="next-banner-tag" class="hidden text-[10px] bg-pink-600 text-white font-sci px-2 py-0.5 rounded-md animate-pulse">ข้อถัดไป</span>
+                </div>
+                <div class="w-32 md:w-48 h-2 bg-gray-900 rounded-full mt-1 overflow-hidden border border-cyan-900">
+                    <div id="progress-bar-fill" class="h-full bg-[--neon-blue] w-[8%] transition-all"></div>
+                </div>
+                <div id="debug-fps" class="text-[9px] text-[--neon-pink] font-sci mt-1">FPS: 60 | MODE: AR</div>
+            </div>
+            
+            <div class="text-center">
+                <div id="timer-display" class="font-sci text-2xl md:text-4xl text-white text-glow-blue font-bold">03:20</div>
+                <div class="text-[9px] text-[--neon-pink] font-sci tracking-widest">QUANTUM CLOCK</div>
+            </div>
+
+            <div class="flex flex-col items-end">
+                <div class="font-sci text-lg md:text-2xl text-[--neon-green] text-glow-green">SCORE: <span id="score-display">0</span></div>
+                <div id="combo-display" class="font-sci text-[--neon-pink] text-xs mt-0.5 opacity-0 transition-opacity">COMBO x2!</div>
+                <div class="flex gap-2 mt-1">
+                    <button id="btn-toggle-input" class="text-[10px] bg-blue-900 bg-opacity-70 px-2 py-1 rounded-md border border-blue-400 text-white hover:bg-blue-700 font-sci">✋ AR MODE</button>
+                    <button id="btn-toggle-sound" class="text-[10px] bg-blue-900 bg-opacity-70 px-2 py-1 rounded-md border border-blue-400 text-white hover:bg-blue-700 font-sci">🔊 ON</button>
+                </div>
+            </div>
+        </header>
+
+        <main class="flex-1 relative w-full h-full p-4 md:p-6 flex flex-col md:flex-row gap-6 overflow-hidden pointer-events-none" id="game-arena">
+            
+            <div class="w-full md:w-1/3 flex items-center justify-center h-full pointer-events-auto">
+                <div id="legend-target-slot" class="target-slot w-full max-w-sm h-[74%] rounded-2xl flex flex-col p-4 relative glass-panel">
+                    <div class="text-center font-sci text-[--neon-blue] text-xs mb-2 tracking-widest font-bold">ใครสร้างสิ่งนี้? (TARGET LEGEND)</div>
+                    
+                    <div id="legend-portrait-container" class="flex-1 w-full bg-black bg-opacity-70 border border-[--neon-blue] rounded-xl overflow-hidden relative mb-3 flex items-center justify-center shadow-inner">
+                        <img id="legend-image" src="" alt="การ์ดคำถามบุคคลสำคัญ" class="w-full h-full object-cover absolute inset-0 opacity-95 transition-all duration-300" onerror="this.src='https://placehold.co/400x400/02070e/00f3ff?text=Legend'">
+                        <div class="scanline"></div>
+                    </div>
+                    
+                    <h2 id="legend-name" class="font-bold text-lg md:text-2xl text-center text-white text-glow-blue mb-1">-</h2>
+                    <div id="drop-zone" class="absolute inset-0 z-10 rounded-2xl"></div>
+                </div>
+            </div>
+
+            <div id="cards-container" class="w-full md:w-2/3 h-full relative pointer-events-auto">
+                <!-- การ์ดคำตอบสำหรับจับคู่กับภาพบุคคล -->
+            </div>
+
+            <div id="feedback-overlay" class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 font-sci text-5xl md:text-7xl font-black pointer-events-none opacity-0 transition-opacity duration-200 z-50 text-center">
+                CORRECT!
+            </div>
+
+            <div id="tracking-status-banner" class="absolute top-4 left-1/2 transform -translate-x-1/2 bg-blue-950 bg-opacity-80 border border-cyan-400 text-cyan-300 px-4 py-1.5 rounded-full text-xs font-sci tracking-wider z-40 transition-opacity duration-500 opacity-0 pointer-events-none">
+                ⚠️ กำลังสลับเป็น Mouse Mode (ไม่พบมือในระบบ)
+            </div>
+        </main>
+        
+        <footer class="absolute bottom-1 right-4 text-[10px] text-[--neon-blue] opacity-50 font-sci">
+            © 2026 Designed by KruKhattiya Chousiri
+        </footer>
+    </div>
+
+    <div id="screen-victory" class="ui-layer hidden-screen items-center justify-center bg-black bg-opacity-95 p-4">
+        <div class="glass-panel p-8 md:p-10 max-w-2xl w-full text-center relative overflow-hidden">
+            <canvas id="confetti-canvas" class="absolute inset-0 pointer-events-none"></canvas>
+
+            <h1 class="font-sci text-3xl md:text-5xl text-glow-green text-[--neon-green] mb-1 font-black">MISSION SUCCESS</h1>
+            <h2 class="font-sci text-base md:text-xl text-white mb-4">ภารกิจ “ใครสร้างสิ่งนี้?” - MASTER PRO</h2>
+
+            <div class="grid grid-cols-2 gap-4 mb-4 text-left">
+                <div class="bg-blue-950 bg-opacity-50 p-4 rounded-xl border border-cyan-500">
+                    <p class="text-gray-400 text-xs font-sci">OPERATIVE AGENT</p>
+                    <p id="res-name" class="text-lg text-white font-bold truncate">-</p>
+                    <p id="res-class-room" class="text-xs text-[--neon-blue] mt-1">-</p>
+                </div>
+                <div class="bg-blue-950 bg-opacity-50 p-4 rounded-xl border border-pink-500 flex flex-col justify-center items-center text-center">
+                    <p class="text-gray-400 text-xs font-sci">QUANTUM RANK</p>
+                    <div id="res-rank" class="text-2xl text-glow-pink text-[--neon-pink] font-sci font-bold mt-1">🥇 MASTER</div>
+                </div>
+            </div>
+
+            <!-- Detailed Score and Pass/Fail Evaluation Criteria -->
+            <div class="bg-blue-950 bg-opacity-70 p-4 rounded-xl border border-cyan-400 mb-4 text-left shadow-lg">
+                <div class="flex justify-between items-center mb-2 border-b border-blue-900 pb-2">
+                    <span class="text-gray-300 font-sci text-xs">สรุปผลการประเมินภารกิจ:</span>
+                    <span id="res-pass-status" class="font-sci text-sm font-bold text-[--neon-green]">ผ่านเกณฑ์ประเมิน (PASS)</span>
+                </div>
+                <div class="grid grid-cols-3 gap-2 text-center mt-2">
+                    <div class="bg-black bg-opacity-60 p-2 rounded-lg">
+                        <div class="text-[10px] text-gray-400 font-sci">ถูกต้อง (ข้อ)</div>
+                        <div id="res-correct-fraction" class="text-lg text-[--neon-green] font-bold font-sci">0 / 12</div>
+                    </div>
+                    <div class="bg-black bg-opacity-60 p-2 rounded-lg">
+                        <div class="text-[10px] text-gray-400 font-sci">ความแม่นยำ</div>
+                        <div id="res-accuracy" class="text-lg text-[--neon-blue] font-bold font-sci">0%</div>
+                    </div>
+                    <div class="bg-black bg-opacity-60 p-2 rounded-lg">
+                        <div class="text-[10px] text-gray-400 font-sci">คะแนนรวม</div>
+                        <div id="res-score" class="text-lg text-[--neon-pink] font-bold font-sci">0</div>
+                    </div>
+                </div>
+                <p id="res-criterion-desc" class="text-[11px] text-gray-300 mt-2 text-center font-sci">เกณฑ์ผ่าน: ตอบถูกอย่างน้อย 8 จาก 12 ข้อ (65% ขึ้นไป)</p>
+            </div>
+
+            <div class="flex gap-4 justify-center">
+                <button onclick="location.reload()" class="btn-sci py-3 px-6 text-base rounded-xl font-sci">RE-ENGAGE MISSION ↻</button>
+                <button id="btn-victory-dashboard" class="bg-blue-900 border border-[--neon-blue] text-[--neon-blue] py-3 px-6 text-base rounded-xl font-sci hover:bg-[--neon-blue] hover:text-black transition-all">📊 ดูตารางคะแนน</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot, query, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'science-legends-ar-2026';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : { apiKey: "mock", projectId: "mock" };
+
+        let db, auth, userId = 'local-user-' + Math.random().toString(36).substring(2);
+        try {
+            const app = initializeApp(firebaseConfig);
+            db = getFirestore(app);
+            auth = getAuth(app);
+            if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                signInWithCustomToken(auth, __initial_auth_token).then(() => {
+                    userId = auth.currentUser?.uid || userId;
+                }).catch(() => signInAnonymously(auth).then(() => { userId = auth.currentUser?.uid || userId; }));
+            } else {
+                signInAnonymously(auth).then(() => { userId = auth.currentUser?.uid || userId; }).catch(e => console.log(e));
+            }
+        } catch(e) {
+            console.warn("Firebase offline mode:", e);
+        }
+
+        // ================= GOOGLE SHEETS DATABASE =================
+        // หลังจาก Deploy Google Apps Script แล้ว ให้นำ Web App URL มาใส่ตรงนี้
+        const GOOGLE_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyjAYO_gPWOun1aYBPzYlK9mOCHgIj5r1bd7x_EKOQ-eqi0gIygG1Gc4cDQGw0HhTDU/exec';
+
+        async function saveScoreToCloud(scoreData) {
+            const payload = {
+                action: 'saveScore',
+                ...scoreData,
+                timestamp: new Date().toISOString()
+            };
+
+            // สำรองไว้ในเครื่อง หากยังไม่ได้ตั้งค่า Google Sheets
+            try {
+                const local = JSON.parse(localStorage.getItem('scienceLegendsScores') || '[]');
+                local.push(payload);
+                localStorage.setItem('scienceLegendsScores', JSON.stringify(local.slice(-200)));
+            } catch(e) {}
+
+            if (!GOOGLE_APPS_SCRIPT_URL || GOOGLE_APPS_SCRIPT_URL.includes('PASTE_YOUR_')) {
+                console.warn('Google Sheets URL ยังไม่ได้ตั้งค่า');
+                return false;
+            }
+
+            try {
+                await fetch(GOOGLE_APPS_SCRIPT_URL, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify(payload)
+                });
+                console.log('บันทึกคะแนนลง Google Sheets แล้ว');
+                return true;
+            } catch(e) {
+                console.warn('Google Sheets save error:', e);
+                return false;
+            }
+        }
+
+        async function fetchLeaderboardData() {
+            // ดึงจาก Google Sheets ก่อน
+            if (GOOGLE_APPS_SCRIPT_URL && !GOOGLE_APPS_SCRIPT_URL.includes('PASTE_YOUR_')) {
+                try {
+                    const res = await fetch(GOOGLE_APPS_SCRIPT_URL + '?action=getScores');
+                    const data = await res.json();
+                    if (Array.isArray(data)) {
+                        data.sort((a,b) => Number(b.score || 0) - Number(a.score || 0) || Number(a.timeSec || 0) - Number(b.timeSec || 0));
+                        return data;
+                    }
+                } catch(e) { console.warn('อ่าน Google Sheets ไม่สำเร็จ:', e); }
+            }
+
+            // Fallback: ข้อมูลที่บันทึกไว้ในเครื่อง
+            try {
+                const list = JSON.parse(localStorage.getItem('scienceLegendsScores') || '[]');
+                list.sort((a,b) => Number(b.score || 0) - Number(a.score || 0) || Number(a.timeSec || 0) - Number(b.timeSec || 0));
+                return list;
+            } catch(e) { return []; }
+        }
+
+        // รูปภาพจากชุดที่ผู้ใช้ให้มา: รองรับไฟล์ในโฟลเดอร์เดียวกับ HTML
+        // หากยังไม่ได้แตกไฟล์ จะ fallback ไปยัง URL เดิมที่อยู่ในโค้ด
+        const localImage = (fileName, fallbackUrl) => {
+            const img = `./${fileName}`;
+            return { local: img, fallback: fallbackUrl };
+        };
+
+        const legendsData = [
+            {
+                id: 'babbage',
+                name: 'ชาร์ลส์ แบบเบจ',
+                img: './ชาร์ลส์ แบบเบจ.jpg',
+                archiveImg: './บุคคลสำคัญคอมพิวเตอร์/ชาร์ลส์ แบบเบจ.jpg',
+                fallbackImg: 'https://img2.pic.in.th/-e093a30aedec8cd9.jpg',
+                correctFact: 'บิดาแห่งคอมพิวเตอร์',
+                distractors: [
+                    'เครื่องคิดเลขไฟฟ้าขนาดใหญ่',
+                    'ประดิษฐ์ไมโครโปรเซสเซอร์',
+                    'ระบบปฏิบัติการ Windows'
+                ]
+            },
+            {
+                id: 'lovelace',
+                name: 'เอดา ไบรอน เลิฟเลซ',
+                img: './เอดา ไบรอน เลิฟเลซ.jpg',
+                archiveImg: './บุคคลสำคัญคอมพิวเตอร์/เอดา ไบรอน เลิฟเลซ.jpg',
+                fallbackImg: 'https://img1.pic.in.th/images/--127703f39ce2917b.jpg',
+                correctFact: 'โปรแกรมเมอร์คนแรกของโลก',
+                distractors: [
+                    'ผู้ก่อตั้ง Facebook',
+                    'ผู้สร้างคอมพิวเตอร์ Apple',
+                    'เครื่องจักรทัวริง'
+                ]
+            },
+            {
+                id: 'hollerith',
+                name: 'เฮอร์มาน ฮอลเลอริธ',
+                img: './เฮอร์มาน ฮอลเลอริธ.jpg',
+                archiveImg: './บุคคลสำคัญคอมพิวเตอร์/เฮอร์มาน ฮอลเลอริธ.jpg',
+                fallbackImg: 'https://img1.pic.in.th/images/-cf6baf73da19484b.jpg',
+                correctFact: 'ประดิษฐ์เครื่องมือที่ช่วยในการทำงานด้านสถิติเครื่องแรก',
+                distractors: [
+                    'คอมพิวเตอร์ไฟฟ้าจักรกลเครื่องแรกของโลก',
+                    'บิดาแห่งคอมพิวเตอร์',
+                    'ผู้ก่อตั้ง Google'
+                ]
+            },
+            {
+                id: 'turing',
+                name: 'อลัน มาธิสัน ทัวริง',
+                img: './อลัน มาธิสัน ทัวริง.jpg',
+                archiveImg: './บุคคลสำคัญคอมพิวเตอร์/อลัน มาธิสัน ทัวริง.jpg',
+                fallbackImg: 'https://img2.pic.in.th/--2d59d45fe63692e3.jpg',
+                correctFact: 'เครื่องจักรทัวริง',
+                distractors: [
+                    'โปรแกรมเมอร์คนแรกของโลก',
+                    'ผู้ก่อตั้ง Tik Tok',
+                    'ระบบปฏิบัติการ Windows'
+                ]
+            },
+            {
+                id: 'zuse',
+                name: 'คอนราด ซูส',
+                img: './คอนราด ซูส.jpg',
+                archiveImg: './บุคคลสำคัญคอมพิวเตอร์/คอนราด ซูส.jpg',
+                fallbackImg: 'https://img2.pic.in.th/-2bbf1c5856639bc5.jpg',
+                correctFact: 'คอมพิวเตอร์ไฟฟ้าจักรกลเครื่องแรกของโลก',
+                distractors: [
+                    'ประดิษฐ์ไมโครโปรเซสเซอร์',
+                    'เครื่องคิดเลขไฟฟ้าขนาดใหญ่',
+                    'บิดาแห่งคอมพิวเตอร์'
+                ]
+            },
+            {
+                id: 'aiken',
+                name: 'โฮเวอร์ด เอช ไอเคน',
+                img: './โฮเวอร์ด เอช ไอเคน.jpg',
+                archiveImg: './บุคคลสำคัญคอมพิวเตอร์/โฮเวอร์ด เอช ไอเคน.jpg',
+                fallbackImg: 'https://img1.pic.in.th/images/--e876ff326c2ddda5.jpg',
+                correctFact: 'เครื่องคิดเลขไฟฟ้าขนาดใหญ่',
+                distractors: [
+                    'ประดิษฐ์เครื่องมือที่ช่วยในการทำงานด้านสถิติเครื่องแรก',
+                    'เครื่องจักรทัวริง',
+                    'ผู้สร้างคอมพิวเตอร์ Apple'
+                ]
+            },
+            {
+                id: 'hoff',
+                name: 'ดร. เท็ด ฮอฟฟ์',
+                img: './ดร. เท็ด ฮอฟฟ์.jpg',
+                archiveImg: './บุคคลสำคัญคอมพิวเตอร์/ดร. เท็ด ฮอฟฟ์.jpg',
+                fallbackImg: 'https://img1.pic.in.th/images/.--.jpg',
+                correctFact: 'ประดิษฐ์ไมโครโปรเซสเซอร์',
+                distractors: [
+                    'ระบบปฏิบัติการ Windows',
+                    'ผู้ก่อตั้ง Facebook',
+                    'โปรแกรมเมอร์คนแรกของโลก'
+                ]
+            },
+            {
+                id: 'jobs_wozniak',
+                name: 'สตีฟ จ็อบส์ และสตีฟ วอซเนียก',
+                img: './สตีฟ จ็อบส์ และสตีฟ วอซเนียก.jpg',
+                archiveImg: './บุคคลสำคัญคอมพิวเตอร์/สตีฟ จ็อบส์ และสตีฟ วอซเนียก.jpg',
+                fallbackImg: 'https://img1.pic.in.th/images/---459ec184cd192621.jpg',
+                correctFact: 'ผู้สร้างคอมพิวเตอร์ Apple',
+                distractors: [
+                    'ผู้ก่อตั้ง Google',
+                    'ผู้ก่อตั้ง Tik Tok',
+                    'เครื่องคิดเลขไฟฟ้าขนาดใหญ่'
+                ]
+            },
+            {
+                id: 'gates',
+                name: 'บิล เกตส์',
+                img: './บิล เกตส์.jpg',
+                archiveImg: './บุคคลสำคัญคอมพิวเตอร์/บิล เกตส์.jpg',
+                fallbackImg: 'https://img2.pic.in.th/-6a1af68739df87b3.jpg',
+                correctFact: 'ระบบปฏิบัติการ Windows',
+                distractors: [
+                    'ผู้ก่อตั้ง Facebook',
+                    'ประดิษฐ์ไมโครโปรเซสเซอร์',
+                    'เครื่องจักรทัวริง'
+                ]
+            },
+            {
+                id: 'zuckerberg',
+                name: 'มาร์ก ซักเคอร์เบิร์ก',
+                img: './มาร์ก ซักเคอร์เบิร์ก.jpg',
+                archiveImg: './บุคคลสำคัญคอมพิวเตอร์/มาร์ก ซักเคอร์เบิร์ก.jpg',
+                fallbackImg: 'https://img2.pic.in.th/-d73d7b85b9a65632.jpg',
+                correctFact: 'ผู้ก่อตั้ง Facebook',
+                distractors: [
+                    'ผู้ก่อตั้ง Tik Tok',
+                    'ผู้สร้างคอมพิวเตอร์ Apple',
+                    'ระบบปฏิบัติการ Windows'
+                ]
+            },
+            {
+                id: 'zhang_yiming',
+                name: 'จาง อีหมิง',
+                img: './จาง อีหมิง.jpg',
+                archiveImg: './บุคคลสำคัญคอมพิวเตอร์/จาง อีหมิง.jpg',
+                fallbackImg: 'https://img1.pic.in.th/images/-24aa030aeddde90c.jpg',
+                correctFact: 'ผู้ก่อตั้ง Tik Tok',
+                distractors: [
+                    'ผู้ก่อตั้ง Google',
+                    'ผู้ก่อตั้ง Facebook',
+                    'บิดาแห่งคอมพิวเตอร์'
+                ]
+            },
+            {
+                id: 'page_brin',
+                name: 'แลรี่ เพจ และ เซอร์เกย์ บริน',
+                img: './แลรี่ เพจ และ เซอร์เกย์ บริน.jpg',
+                archiveImg: './บุคคลสำคัญคอมพิวเตอร์/แลรี่ เพจ และ เซอร์เกย์ บริน.jpg',
+                fallbackImg: 'https://img2.pic.in.th/----f6bfa31951c86660.jpg',
+                correctFact: 'ผู้ก่อตั้ง Google',
+                distractors: [
+                    'ผู้ก่อตั้ง Tik Tok',
+                    'เครื่องคิดเลขไฟฟ้าขนาดใหญ่',
+                    'ประดิษฐ์เครื่องมือที่ช่วยในการทำงานด้านสถิติเครื่องแรก'
+                ]
+            }
+        ];
+
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        let soundEnabled = true;
+
+        function speakAI(text) {
+            if(!soundEnabled) return;
+            try {
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                    const utterance = new SpeechSynthesisUtterance(text);
+                    utterance.lang = 'th-TH';
+                    utterance.rate = 1.05;
+                    utterance.pitch = 1.0;
+                    window.speechSynthesis.speak(utterance);
+                }
+            } catch(e) {
+                console.warn("Speech synthesis error:", e);
+            }
+        }
+
+        const Sounds = {
+            playTone: (freq, type, duration, vol=0.08) => {
+                if(!soundEnabled) return;
+                try {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = type; osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                    gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+                    osc.connect(gain); gain.connect(audioCtx.destination);
+                    osc.start(); osc.stop(audioCtx.currentTime + duration);
+                } catch(e) {}
+            },
+            hover: () => Sounds.playTone(720, 'sine', 0.08, 0.02),
+            grab: () => { Sounds.playTone(340, 'square', 0.1); Sounds.playTone(520, 'sine', 0.15, 0.03); },
+            drop: () => Sounds.playTone(180, 'square', 0.1),
+            correct: () => { Sounds.playTone(580, 'sine', 0.1); setTimeout(()=>Sounds.playTone(820, 'sine', 0.15), 80); setTimeout(()=>Sounds.playTone(1150, 'sine', 0.3), 160); },
+            wrong: () => { Sounds.playTone(280, 'sawtooth', 0.18, 0.12); setTimeout(()=>Sounds.playTone(210, 'sawtooth', 0.25, 0.12), 120); },
+            tick: () => Sounds.playTone(950, 'sine', 0.03, 0.015),
+            win: () => { Sounds.playTone(400, 'sine', 0.2); setTimeout(()=>Sounds.playTone(600, 'sine', 0.2), 200); setTimeout(()=>Sounds.playTone(880, 'sine', 0.4), 400); }
+        };
+
+        let state = {
+            player: { name: '', classStr: '', room: '' },
+            round: 1, maxRounds: 12,
+            score: 0, combo: 0,
+            correctCount: 0, wrongCount: 0,
+            timeRemaining: 240, timerInterval: null,
+            currentLegend: null,
+            inputMode: 'ar',
+            isDragging: false,
+            draggedCard: null,
+            dragOffset: { x: 0, y: 0 },
+            lastHandTime: Date.now(),
+            fps: 60, frameCount: 0, lastFpsUpdate: Date.now()
+        };
+
+        const screens = {
+            loading: document.getElementById('screen-loading'),
+            welcome: document.getElementById('screen-welcome'),
+            home: document.getElementById('screen-home'),
+            dashboard: document.getElementById('screen-dashboard'),
+            howto: document.getElementById('screen-howto'),
+            game: document.getElementById('screen-game'),
+            victory: document.getElementById('screen-victory')
+        };
+
+        const cardsContainer = document.getElementById('cards-container');
+        const targetSlot = document.getElementById('legend-target-slot');
+        const feedbackEl = document.getElementById('feedback-overlay');
+        const trackingStatusBanner = document.getElementById('tracking-status-banner');
+        const nextBannerTag = document.getElementById('next-banner-tag');
+
+        let handsData = [
+            { x: window.innerWidth/2, y: window.innerHeight/2, smoothX: window.innerWidth/2, smoothY: window.innerHeight/2, isPinching: false, activeCard: null },
+            { x: window.innerWidth/2, y: window.innerHeight/2, smoothX: window.innerWidth/2, smoothY: window.innerHeight/2, isPinching: false, activeCard: null }
+        ];
+
+        window.addEventListener('DOMContentLoaded', () => {
+            initGameBackground();
+            simulateLoading();
+            setupEventListeners();
+        });
+
+        function initGameBackground() {
+            const bg = document.querySelector('.bg-custom-wallpaper');
+            const candidates = [
+                './game_background.png',
+                './บุคคลสำคัญคอมพิวเตอร์/game_background.png',
+                'https://img2.pic.in.th/ChatGPT-Image-26-..-2569-01_43_47.png'
+            ];
+            let i = 0;
+            const tryNext = () => {
+                if (i >= candidates.length) return;
+                const url = candidates[i++];
+                const probe = new Image();
+                probe.onload = () => { bg.style.backgroundImage = `url(\"${url}\")`; };
+                probe.onerror = tryNext;
+                probe.src = url;
+            };
+            tryNext();
+        }
+
+        function simulateLoading() {
+            let progress = 0;
+            const bar = document.getElementById('loading-bar');
+            const txt = document.getElementById('loading-text');
+            const int = setInterval(() => {
+                progress += Math.floor(Math.random() * 20) + 8;
+                if(progress > 100) progress = 100;
+                bar.style.width = progress + '%';
+                txt.innerText = progress + '%';
+                if(progress === 100) {
+                    clearInterval(int);
+                    setTimeout(() => switchScreen('welcome'), 450);
+                }
+            }, 80);
+        }
+
+        function switchScreen(screenName) {
+            Object.values(screens).forEach(s => s.classList.add('hidden-screen'));
+            screens[screenName].classList.remove('hidden-screen');
+            if(screenName === 'game') startGame();
+        }
+
+        function setupEventListeners() {
+            document.getElementById('btn-goto-home').addEventListener('click', () => {
+                switchScreen('home');
+            });
+
+            document.getElementById('btn-back-welcome').addEventListener('click', () => {
+                switchScreen('welcome');
+            });
+
+            document.getElementById('register-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                state.player.name = document.getElementById('player-name').value;
+                state.player.classStr = document.getElementById('player-class').value;
+                state.player.room = document.getElementById('player-room').value;
+                switchScreen('howto');
+                initMediaPipe();
+            });
+
+            document.getElementById('btn-show-dashboard').addEventListener('click', async () => {
+                switchScreen('dashboard');
+                await renderDashboard();
+            });
+
+            document.getElementById('btn-victory-dashboard').addEventListener('click', async () => {
+                switchScreen('dashboard');
+                await renderDashboard();
+            });
+
+            document.getElementById('btn-close-dashboard').addEventListener('click', () => {
+                switchScreen('home');
+            });
+
+            document.getElementById('btn-start-game').addEventListener('click', () => {
+                if(audioCtx.state === 'suspended') audioCtx.resume();
+                switchScreen('game');
+            });
+
+            document.getElementById('btn-toggle-sound').addEventListener('click', (e) => {
+                soundEnabled = !soundEnabled;
+                e.target.innerText = soundEnabled ? '🔊 ON' : '🔇 OFF';
+                if(soundEnabled && audioCtx.state === 'suspended') audioCtx.resume();
+            });
+
+            document.getElementById('btn-toggle-input').addEventListener('click', (e) => {
+                state.inputMode = state.inputMode === 'ar' ? 'mouse' : 'ar';
+                e.target.innerText = state.inputMode === 'ar' ? '✋ AR MODE' : '🖱️ MOUSE MODE';
+                if(state.inputMode === 'mouse') {
+                    document.querySelectorAll('.ar-cursor').forEach(c => c.style.display = 'none');
+                    document.body.style.cursor = 'default';
+                    showStatusBanner("สลับเป็น Mouse Mode (Manual)");
+                } else {
+                    document.body.style.cursor = 'none';
+                    showStatusBanner("เปิดระบบ AR Hand Tracking");
+                }
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if(state.inputMode === 'mouse') {
+                    handsData[0].x = e.clientX; handsData[0].y = e.clientY;
+                    handsData[0].smoothX = e.clientX; handsData[0].smoothY = e.clientY;
+                    handleMouseDragLogic();
+                }
+            });
+            window.addEventListener('mousedown', (e) => {
+                if(state.inputMode === 'mouse' && e.button === 0) {
+                    handsData[0].isPinching = true;
+                    handleMouseGrabDrop(true);
+                }
+            });
+            window.addEventListener('mouseup', (e) => {
+                if(state.inputMode === 'mouse' && e.button === 0) {
+                    handsData[0].isPinching = false;
+                    handleMouseGrabDrop(false);
+                }
+            });
+            
+            window.addEventListener('touchmove', (e) => {
+                 if(state.inputMode === 'mouse' && e.touches.length > 0) {
+                     handsData[0].x = e.touches[0].clientX; handsData[0].y = e.touches[0].clientY;
+                     handsData[0].smoothX = e.touches[0].clientX; handsData[0].smoothY = e.touches[0].clientY;
+                     handleMouseDragLogic();
+                 }
+            }, {passive: false});
+            window.addEventListener('touchstart', (e) => {
+                if(state.inputMode === 'mouse' && e.touches.length > 0) {
+                     handsData[0].x = e.touches[0].clientX; handsData[0].y = e.touches[0].clientY;
+                     handsData[0].isPinching = true;
+                     handleMouseGrabDrop(true);
+                }
+            });
+            window.addEventListener('touchend', () => {
+                if(state.inputMode === 'mouse') {
+                    handsData[0].isPinching = false;
+                    handleMouseGrabDrop(false);
+                }
+            });
+        }
+
+        async function renderDashboard() {
+            const tbody = document.getElementById('leaderboard-tbody');
+            tbody.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-cyan-400">กำลังดึงข้อมูลสถิติจากฐานข้อมูล...</td></tr>`;
+            
+            const list = await fetchLeaderboardData();
+            
+            document.getElementById('stat-total').innerText = list.length;
+            document.getElementById('stat-high').innerText = list.length > 0 ? list[0].score : 0;
+            
+            let totalAcc = 0;
+            list.forEach(item => totalAcc += (item.accuracy || 0));
+            let avgAcc = list.length > 0 ? Math.round(totalAcc / list.length) : 0;
+            document.getElementById('stat-avg').innerText = `${avgAcc}%`;
+
+            if(list.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-gray-400">ยังไม่มีประวัติการเล่นในระบบ</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = '';
+            list.forEach((item, index) => {
+                let tr = document.createElement('tr');
+                tr.className = "border-b border-blue-950 hover:bg-blue-950 hover:bg-opacity-40 transition-colors";
+                let rankBadge = index === 0 ? '🥇 1' : index === 1 ? '🥈 2' : index === 2 ? '🥉 3' : `${index + 1}`;
+                tr.innerHTML = `
+                    <td class="p-3 font-sci font-bold text-[--neon-blue]">${rankBadge}</td>
+                    <td class="p-3 font-bold text-white">${item.name}</td>
+                    <td class="p-3 text-gray-300">${item.classStr}/${item.room}</td>
+                    <td class="p-3 text-right font-sci text-[--neon-green] font-bold">${item.score}</td>
+                    <td class="p-3 text-right font-sci text-[--neon-pink]">${item.accuracy}%</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        const videoElement = document.getElementById('webcam-video');
+        const canvasElement = document.getElementById('output_canvas');
+        const canvasCtx = canvasElement.getContext('2d');
+        let camera;
+
+        async function initMediaPipe() {
+            try {
+                const hands = new Hands({locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`});
+                hands.setOptions({ maxNumHands: 2, modelComplexity: 1, minDetectionConfidence: 0.65, minTrackingConfidence: 0.65 });
+                hands.onResults(onHandResults);
+
+                camera = new Camera(videoElement, {
+                    onFrame: async () => { await hands.send({image: videoElement}); },
+                    width: 1280, height: 720
+                });
+                await camera.start();
+                state.inputMode = 'ar';
+                document.body.style.cursor = 'none';
+            } catch (err) {
+                console.warn("Camera fallback triggered:", err);
+                triggerFallbackToMouse("ไม่สามารถเข้าถึงกล้องเว็บแคมได้ สลับเป็น Mouse Mode");
+            }
+        }
+
+        function triggerFallbackToMouse(reason) {
+            state.inputMode = 'mouse';
+            document.getElementById('btn-toggle-input').innerText = '🖱️ MOUSE MODE';
+            document.body.style.cursor = 'default';
+            document.querySelectorAll('.ar-cursor').forEach(c => c.style.display = 'none');
+            showStatusBanner(reason);
+        }
+
+        function showStatusBanner(msg) {
+            trackingStatusBanner.innerText = msg;
+            trackingStatusBanner.style.opacity = '1';
+            setTimeout(() => { trackingStatusBanner.style.opacity = '0'; }, 4000);
+        }
+
+        function onHandResults(results) {
+            if(screens.game.classList.contains('hidden-screen')) return;
+
+            if(canvasElement.width !== videoElement.videoWidth) {
+                canvasElement.width = videoElement.videoWidth;
+                canvasElement.height = videoElement.videoHeight;
+            }
+
+            canvasCtx.save();
+            canvasCtx.clearRect(0, 0, canvasElement.width, canvasElement.height);
+            
+            if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+                state.lastHandTime = Date.now();
+                
+                for (let i = 0; i < 2; i++) {
+                    const cursorEl = document.getElementById(`cursor-hand-${i}`);
+                    if (i < results.multiHandLandmarks.length) {
+                        cursorEl.style.display = 'block';
+                        const landmarks = results.multiHandLandmarks[i];
+                        
+                        drawConnectors(canvasCtx, landmarks, HAND_CONNECTIONS, {color: i === 0 ? 'rgba(0, 243, 255, 0.45)' : 'rgba(255, 0, 234, 0.45)', lineWidth: 2});
+                        drawLandmarks(canvasCtx, landmarks, {color: '#ffffff', lineWidth: 1, radius: 3});
+
+                        const indexTip = landmarks[8];
+                        const thumbTip = landmarks[4];
+
+                        let rawX = (1 - indexTip.x) * window.innerWidth; 
+                        let rawY = indexTip.y * window.innerHeight;
+
+                        handsData[i].smoothX += (rawX - handsData[i].smoothX) * 0.35;
+                        handsData[i].smoothY += (rawY - handsData[i].smoothY) * 0.35;
+                        
+                        handsData[i].x = handsData[i].smoothX;
+                        handsData[i].y = handsData[i].smoothY;
+
+                        cursorEl.style.left = `${handsData[i].x}px`;
+                        cursorEl.style.top = `${handsData[i].y}px`;
+
+                        let dist = Math.hypot(indexTip.x - thumbTip.x, indexTip.y - thumbTip.y);
+                        const PINCH_ON = 0.052;
+                        const PINCH_OFF = 0.072;
+
+                        if (dist < PINCH_ON && !handsData[i].isPinching) {
+                            handsData[i].isPinching = true;
+                            cursorEl.classList.add('pinching');
+                            handleArGrab(i);
+                        } else if (dist > PINCH_OFF && handsData[i].isPinching) {
+                            handsData[i].isPinching = false;
+                            cursorEl.classList.remove('pinching');
+                            handleArDrop(i);
+                        }
+                    } else {
+                        cursorEl.style.display = 'none';
+                    }
+                }
+            } else {
+                document.getElementById('cursor-hand-0').style.display = 'none';
+                document.getElementById('cursor-hand-1').style.display = 'none';
+                
+                if(state.inputMode === 'ar' && (Date.now() - state.lastHandTime > 10000)) {
+                    triggerFallbackToMouse("ไม่พบมือในระบบ (เกิน 10 วินาที) สลับเป็น Mouse Mode");
+                }
+            }
+            canvasCtx.restore();
+        }
+
+        function startGame() {
+            state.score = 0; state.combo = 0; state.round = 1;
+            state.correctCount = 0; state.wrongCount = 0;
+            state.timeRemaining = 240;
+            updateHUD();
+            startTimer();
+            loadRound();
+            gameLoop();
+        }
+
+        let shuffledLegends = [];
+        function loadRound() {
+            if(state.round > state.maxRounds) { endGame(); return; }
+            
+            if(shuffledLegends.length === 0) {
+                shuffledLegends = [...legendsData].sort(() => Math.random() - 0.5);
+            }
+            
+            state.currentLegend = shuffledLegends.pop();
+            
+            document.getElementById('mission-progress').innerText = `${String(state.round).padStart(2, '0')} / ${state.maxRounds}`;
+            document.getElementById('progress-bar-fill').style.width = `${(state.round / state.maxRounds) * 100}%`;
+
+            nextBannerTag.classList.remove('hidden');
+            setTimeout(() => { nextBannerTag.classList.add('hidden'); }, 2500);
+
+            speakAI("เริ่มข้อถัดไป");
+
+            cardsContainer.innerHTML = '';
+            
+            document.getElementById('legend-name').innerText = state.currentLegend.name;
+            const legendImg = document.getElementById('legend-image');
+            legendImg.onerror = () => {
+                if (state.currentLegend.archiveImg && !legendImg.dataset.archiveTried) {
+                    legendImg.dataset.archiveTried = '1';
+                    legendImg.src = state.currentLegend.archiveImg;
+                    return;
+                }
+                if (state.currentLegend.fallbackImg && !legendImg.dataset.remoteTried) {
+                    legendImg.dataset.remoteTried = '1';
+                    legendImg.src = state.currentLegend.fallbackImg;
+                }
+            };
+            legendImg.dataset.archiveTried = '';
+            legendImg.dataset.remoteTried = '';
+            legendImg.src = state.currentLegend.img;
+
+            let choiceCards = [
+                { text: state.currentLegend.correctFact, isCorrect: true },
+                { text: state.currentLegend.distractors[0], isCorrect: false },
+                { text: state.currentLegend.distractors[1], isCorrect: false },
+                { text: state.currentLegend.distractors[2], isCorrect: false }
+            ];
+            choiceCards.sort(() => Math.random() - 0.5);
+            
+            const containerWidth = cardsContainer.clientWidth || window.innerWidth * 0.55;
+            const containerHeight = cardsContainer.clientHeight || window.innerHeight * 0.7;
+            const total = choiceCards.length;
+            
+            choiceCards.forEach((choice, index) => {
+                createCardElement(choice, index, total, containerWidth, containerHeight);
+            });
+        }
+
+        function createCardElement(choiceData, index, total, containerWidth, containerHeight) {
+            const card = document.createElement('div');
+            card.className = 'holo-card absolute w-48 h-36 md:w-56 md:h-40 p-3 anim-float select-none';
+            card.dataset.correct = choiceData.isCorrect;
+            
+            const cardW = 210;
+            const cardH = 150;
+            const spacingX = Math.max(15, (containerWidth - (cardW * 2)) / 3);
+            const spacingY = Math.max(15, (containerHeight - (cardH * 2)) / 3);
+            
+            let col = index % 2;
+            let row = Math.floor(index / 2);
+
+            let leftPos = spacingX + (col * (cardW + spacingX));
+            let topPos = spacingY + (row * (cardH + spacingY));
+
+            if (leftPos + cardW > containerWidth - 10) leftPos = containerWidth - cardW - 10;
+            if (topPos + cardH > containerHeight - 10) topPos = containerHeight - cardH - 10;
+
+            card.style.left = `${leftPos}px`;
+            card.style.top = `${topPos}px`;
+            card.style.animationDelay = `${index * 0.35}s`;
+
+            card.innerHTML = `
+                <div class="w-full flex items-center justify-center mb-1 text-gray-700 font-sci text-[10px] tracking-wider uppercase font-bold">
+                    ⚡ ใครสร้างสิ่งนี้? ⚡
+                </div>
+                <div class="text-center w-full flex-1 flex items-center justify-center p-2 bg-yellow-50 rounded-xl border border-yellow-300 shadow-sm">
+                    <span class="text-gray-900 text-xs md:text-sm font-bold leading-relaxed drop-shadow-sm pointer-events-none">${choiceData.text}</span>
+                </div>
+            `;
+            
+            cardsContainer.appendChild(card);
+        }
+
+        function handleArGrab(handIndex) {
+            const h = handsData[handIndex];
+            if(h.activeCard) return;
+
+            const hoveredCard = getHoveredCard(h.x, h.y);
+            if(hoveredCard) {
+                h.activeCard = hoveredCard;
+                hoveredCard.classList.remove('anim-float');
+                hoveredCard.classList.add('grabbed');
+                targetSlot.classList.add('active');
+                Sounds.grab();
+                
+                const rect = hoveredCard.getBoundingClientRect();
+                h.dragOffset = { x: h.x - rect.left, y: h.y - rect.top };
+            }
+        }
+
+        function handleArDrop(handIndex) {
+            const h = handsData[handIndex];
+            if(h.activeCard) {
+                Sounds.drop();
+                checkDrop(h.activeCard);
+                
+                h.activeCard.classList.remove('grabbed');
+                h.activeCard.classList.add('anim-float');
+                h.activeCard = null;
+                targetSlot.classList.remove('active');
+            }
+        }
+
+        function handleMouseGrabDrop(isDown) {
+            const h = handsData[0];
+            if(isDown) {
+                const hoveredCard = getHoveredCard(h.x, h.y);
+                if(hoveredCard) {
+                    h.activeCard = hoveredCard;
+                    hoveredCard.classList.remove('anim-float');
+                    hoveredCard.classList.add('grabbed');
+                    targetSlot.classList.add('active');
+                    Sounds.grab();
+                    
+                    const rect = hoveredCard.getBoundingClientRect();
+                    h.dragOffset = { x: h.x - rect.left, y: h.y - rect.top };
+                }
+            } else {
+                targetSlot.classList.remove('active');
+                if(h.activeCard) {
+                    Sounds.drop();
+                    checkDrop(h.activeCard);
+                    
+                    h.activeCard.classList.remove('grabbed');
+                    h.activeCard.classList.add('anim-float');
+                    h.activeCard = null;
+                }
+            }
+        }
+
+        function handleMouseDragLogic() {
+            const h = handsData[0];
+            if(h.activeCard) {
+                const containerRect = cardsContainer.getBoundingClientRect();
+                let newLeft = h.x - containerRect.left - h.dragOffset.x;
+                let newTop = h.y - containerRect.top - h.dragOffset.y;
+                h.activeCard.style.left = `${newLeft}px`;
+                h.activeCard.style.top = `${newTop}px`;
+            }
+        }
+
+        function getHoveredCard(x, y) {
+            const cards = document.querySelectorAll('.holo-card:not(.grabbed)');
+            for (let card of cards) {
+                const rect = card.getBoundingClientRect();
+                const pad = state.inputMode === 'ar' ? 45 : 15;
+                if (x >= rect.left - pad && x <= rect.right + pad &&
+                    y >= rect.top - pad && y <= rect.bottom + pad) {
+                    return card;
+                }
+            }
+            return null;
+        }
+
+        function checkDrop(card) {
+            const cardRect = card.getBoundingClientRect();
+            const targetRect = document.getElementById('drop-zone').getBoundingClientRect();
+            
+            const cardCenter = { x: cardRect.left + cardRect.width/2, y: cardRect.top + cardRect.height/2 };
+            const pad = 65; 
+
+            if (cardCenter.x >= targetRect.left - pad && cardCenter.x <= targetRect.right + pad &&
+                cardCenter.y >= targetRect.top - pad && cardCenter.y <= targetRect.bottom + pad) {
+                
+                if (card.dataset.correct === "true") {
+                    handleCorrectAnswer(card);
+                } else {
+                    handleWrongAnswer(card);
+                }
+            }
+        }
+
+        function handleCorrectAnswer(card) {
+            Sounds.correct();
+            state.correctCount++;
+            state.combo++;
+            
+            let points = 10;
+            let comboText = "";
+            if (state.combo >= 5) { points *= 3; comboText = "QUANTUM COMBO x3! 🔥"; }
+            else if (state.combo >= 2) { points *= 2; comboText = "COMBO x2!"; }
+            
+            state.score += points;
+            updateHUD();
+
+            showFeedback("CORRECT!", "text-[--neon-green]", comboText);
+            speakAI("คุณตอบถูก เก่งมาก");
+            
+            card.style.transition = "all 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275)";
+            card.style.left = "-30px";
+            card.style.top = "40%";
+            card.style.transform = "scale(0) rotate(360deg)";
+            card.style.opacity = "0";
+
+            setTimeout(() => {
+                state.round++;
+                loadRound();
+            }, 950);
+        }
+
+        function handleWrongAnswer(card) {
+            Sounds.wrong();
+            state.wrongCount++;
+            state.combo = 0;
+            updateHUD();
+            
+            showFeedback("MISMATCH", "text-[--neon-red]");
+            speakAI("คุณตอบผิด ทบทวนใหม่");
+            
+            card.classList.add('anim-shake');
+            card.style.borderColor = 'var(--neon-red)';
+            
+            setTimeout(() => {
+                card.classList.remove('anim-shake');
+                card.style.borderColor = '';
+                state.round++;
+                loadRound();
+            }, 650);
+        }
+
+        function updateHUD() {
+            document.getElementById('score-display').innerText = state.score;
+        }
+
+        function startTimer() {
+            const timerEl = document.getElementById('timer-display');
+            clearInterval(state.timerInterval);
+            
+            state.timerInterval = setInterval(() => {
+                state.timeRemaining--;
+                
+                let m = Math.floor(state.timeRemaining / 60);
+                let s = state.timeRemaining % 60;
+                timerEl.innerText = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+
+                if(state.timeRemaining <= 30) { 
+                    timerEl.classList.replace('text-[--neon-blue]', 'text-[--neon-red]'); 
+                    timerEl.classList.replace('text-glow-blue', 'text-glow-red'); 
+                }
+                if(state.timeRemaining <= 10) { timerEl.classList.add('anim-pulse'); Sounds.tick(); }
+                
+                if (state.timeRemaining <= 0) {
+                    clearInterval(state.timerInterval);
+                    endGame();
+                }
+            }, 1000);
+        }
+
+        function gameLoop() {
+            if (!screens.game.classList.contains('hidden-screen')) {
+                state.frameCount++;
+                let now = Date.now();
+                if(now - state.lastFpsUpdate >= 1000) {
+                    state.fps = state.frameCount;
+                    state.frameCount = 0;
+                    state.lastFpsUpdate = now;
+                    document.getElementById('debug-fps').innerText = `FPS: ${state.fps} | MODE: ${state.inputMode.toUpperCase()}`;
+                }
+
+                if(state.inputMode === 'ar') {
+                    for(let i=0; i<2; i++) {
+                        if(handsData[i].activeCard) {
+                            const containerRect = cardsContainer.getBoundingClientRect();
+                            let newLeft = handsData[i].x - containerRect.left - handsData[i].dragOffset.x;
+                            let newTop = handsData[i].y - containerRect.top - handsData[i].dragOffset.y;
+                            handsData[i].activeCard.style.left = `${newLeft}px`;
+                            handsData[i].activeCard.style.top = `${newTop}px`;
+                        }
+                    }
+                }
+
+                const cards = document.querySelectorAll('.holo-card:not(.grabbed)');
+                cards.forEach(c => c.classList.remove('hovered'));
+
+                const activeX = handsData[0].x;
+                const activeY = handsData[0].y;
+                const hCard = getHoveredCard(activeX, activeY);
+                if(hCard) {
+                    hCard.classList.add('hovered');
+                    if(hCard !== state.lastHovered) { Sounds.hover(); state.lastHovered = hCard; }
+                } else {
+                    state.lastHovered = null;
+                }
+
+                requestAnimationFrame(gameLoop);
+            }
+        }
+
+        function showFeedback(text, colorClass, subtitle="") {
+            feedbackEl.innerText = text;
+            feedbackEl.className = `absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 font-sci text-5xl md:text-7xl font-black pointer-events-none z-50 text-glow-blue transition-opacity duration-200 ${colorClass}`;
+            feedbackEl.style.opacity = 1;
+            
+            if(subtitle) {
+                const sub = document.getElementById('combo-display');
+                sub.innerText = subtitle;
+                sub.style.opacity = 1;
+                setTimeout(()=> sub.style.opacity = 0, 1500);
+            }
+
+            setTimeout(() => { feedbackEl.style.opacity = 0; }, 750);
+        }
+
+        function endGame() {
+            clearInterval(state.timerInterval);
+            Sounds.win();
+            switchScreen('victory');
+            
+            document.getElementById('res-name').innerText = state.player.name || 'OPERATIVE';
+            document.getElementById('res-class-room').innerText = `ชั้น: ${state.player.classStr || '-'} | ห้อง: ${state.player.room || '-'}`;
+            document.getElementById('res-score').innerText = state.score;
+            
+            let totalAttempt = state.correctCount + state.wrongCount;
+            let acc = totalAttempt > 0 ? Math.round((state.correctCount / totalAttempt) * 100) : 0;
+            document.getElementById('res-accuracy').innerText = `${acc}%`;
+            document.getElementById('res-correct-fraction').innerText = `${state.correctCount} / ${state.maxRounds}`;
+
+            const isPassed = state.correctCount >= 8;
+            const passStatusEl = document.getElementById('res-pass-status');
+            if(isPassed) {
+                passStatusEl.innerText = "ผ่านเกณฑ์ประเมิน (PASS) 🎉";
+                passStatusEl.className = "font-sci text-sm font-bold text-[--neon-green]";
+            } else {
+                passStatusEl.innerText = "ไม่ผ่านเกณฑ์ (FAIL)";
+                passStatusEl.className = "font-sci text-sm font-bold text-[--neon-red]";
+            }
+
+            let rankEl = document.getElementById('res-rank');
+            if (acc >= 85) { rankEl.innerText = "🥇 QUANTUM LEGEND PRO"; rankEl.className = "text-2xl md:text-3xl text-glow-blue text-[--neon-blue] font-sci font-bold mt-1"; }
+            else if (acc >= 60) { rankEl.innerText = "🥈 ELITE EXPLORER"; rankEl.className = "text-2xl md:text-3xl text-green-400 text-[--neon-green] font-sci font-bold mt-1"; }
+            else { rankEl.innerText = "🥉 QUANTUM ROOKIE"; rankEl.className = "text-2xl md:text-3xl text-gray-400 font-sci font-bold mt-1"; }
+
+            saveScoreToCloud({
+                name: state.player.name || 'Anonymous',
+                classStr: state.player.classStr || '-',
+                room: state.player.room || '-',
+                score: state.score,
+                accuracy: acc,
+                correctCount: state.correctCount,
+                maxRounds: state.maxRounds,
+                passed: isPassed,
+                timeSec: 240 - state.timeRemaining
+            });
+
+            triggerConfetti();
+        }
+
+        function triggerConfetti() {
+            const canvas = document.getElementById('confetti-canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+            
+            let particles = [];
+            for(let i=0; i<140; i++) {
+                particles.push({
+                    x: Math.random() * canvas.width,
+                    y: canvas.height + Math.random() * 200,
+                    vx: (Math.random() - 0.5) * 10,
+                    vy: (Math.random() - 1) * 16 - 5,
+                    size: Math.random() * 6 + 2,
+                    color: ['#00f3ff', '#ff00ea', '#00ff66', '#ffffff'][Math.floor(Math.random()*4)]
+                });
+            }
+            
+            function animate() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                let active = false;
+                particles.forEach(p => {
+                    p.x += p.vx; p.y += p.vy; p.vy += 0.25;
+                    if(p.y < canvas.height + 30) active = true;
+                    ctx.fillStyle = p.color;
+                    ctx.shadowBlur = 12; ctx.shadowColor = p.color;
+                    ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI*2); ctx.fill();
+                });
+                if(active && !screens.victory.classList.contains('hidden-screen')) requestAnimationFrame(animate);
+            }
+            animate();
+        }
+    </script>
+</body>
+</html>
